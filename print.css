@@ -43,6 +43,8 @@ sup a, .footnote-back { text-decoration: none; }
 .diagram-page { margin: 0; padding: 0; break-before: page; break-after: page; break-inside: avoid; }
 .diagram-page.landscape { page: wide; }
 .diagram-page.portrait { page: tall; }
+.inline-diagram { margin: 4mm auto; break-inside: avoid; }
+.inline-diagram .diagram-art { margin-bottom: 2mm; }
 .diagram-context { color: #20598a; font: 12pt/1.35 Arial, sans-serif; margin: 0 0 5mm; }
 .diagram-art { direction: ltr; display: flex; align-items: center; justify-content: center; margin: 0 0 5mm; overflow: hidden; }
 /* Mermaid sequence lifelines intentionally extend beyond the SVG viewBox. */
@@ -50,3 +52,12 @@ sup a, .footnote-back { text-decoration: none; }
 figcaption { font-size: 9pt; line-height: 1.42; color: #5f6b7a; }
 figcaption strong { color: #183b5b; }
 @media screen { body { width: 174mm; } }
+.replay-poster { display: block; break-inside: avoid; }
+.replay-poster a { display: block; font-size: 9pt; }
+.replay-page { page: wide; break-before: page; break-after: page; break-inside: avoid; }
+.replay-page header { color: #183b5b; font-size: 14pt; margin-bottom: 3mm; }
+.replay-page img { display: block; width: 100%; height: var(--replay-art-height); object-fit: contain; }
+.replay-page strong { display: block; margin: 4mm 0 2mm; }
+.replay-page nav { display: flex; align-items: center; gap: 3mm; }
+.replay-page nav a { border: 1px solid #899baa; border-radius: 1mm; padding: 1.2mm 3mm; text-decoration: none; }
+.replay-page nav a:last-child { margin-inline-start: auto; }

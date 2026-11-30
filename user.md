@@ -4,7 +4,12 @@
 
 <div dir="rtl">
 
-המדריך מיועד לתלמידים שעובדים עם Android Studio ו־PowerShell ב־Windows. בסוף התהליך יהיה לכם קובץ בשם `project-book.pdf` בתיקיית הפרויקט.
+המדריך מיועד לעבודה עם Android Studio ו־PowerShell ב־Windows. אפשר להפיק שני קבצים נפרדים מאותו פרויקט:
+
+| מה רוצים לקרוא? | קובצי המקור בדוגמת Hex | קובץ הפלט |
+| --- | --- | --- |
+| ספר פרויקט בעברית, עם שער ותוכן עניינים | הפרקים הממוספרים שבתיקיית `docs/book` | `project-book.pdf` |
+| התיעוד הטכני הקיים באנגלית, עם האיורים והתרשימים | `README.md` בשורש הפרויקט וקובצי Markdown ברמה הראשונה של `docs` | `hex-docs.pdf` |
 
 ## 1. התקנה חד־פעמית
 
@@ -28,6 +33,8 @@ npx.cmd playwright install chromium
 ```
 
 ## 2. הכינו את הפרקים בתיקיית הפרויקט
+
+שלב זה מיועד לכתיבת ספר הפרויקט. אם הפרקים שלכם כבר קיימים, או אם אתם מייצאים את התיעוד הטכני בלבד, המשיכו לסעיף 3.
 
 העתיקו את [תיקיית התבנית `docs/book`](docs/book/) מתיקיית הכלי לתיקיית `docs` בפרויקט ה־Android. אם אין תיקיית `docs`, צרו אותה תחילה. אם כבר יש לכם פרקים בתיקייה `docs/book`, העתיקו ממנה רק קבצים שחסרים לכם.
 
@@ -69,15 +76,49 @@ MyProject/
 Set-Location (Join-Path $env:USERPROFILE 'AndroidStudioProjects\MyProject')
 ```
 
-החליפו את הכותרת בשם הפרויקט שלכם והריצו את הפקודות הבאות.
+בדוגמת Hex החליפו את `MyProject` ב־`hex`. הגדירו פעם אחת את הנתיב לכלי לפי מיקומו במחשב הנוכחי. הפקודות הבאות בוחרות בעותק שבתיקיית `source\repos` אם הוא קיים, ואחרת בעותק שהותקן בסעיף 1.
 
 ```powershell
-$exporter = Join-Path $env:USERPROFILE 'tools\StudentMarkdownPdf\export.mjs'
-node $exporter --folder docs/book --lang he --title "שם הפרויקט" --toc --cover-first --appendix . -o project-book.pdf
-Invoke-Item -LiteralPath .\project-book.pdf
+$exporter = Join-Path $env:USERPROFILE 'source\repos\StudentMarkdownPdf\export.mjs'
+if (-not (Test-Path -LiteralPath $exporter)) {
+    $exporter = Join-Path $env:USERPROFILE 'tools\StudentMarkdownPdf\export.mjs'
+}
 ```
 
 אם התקנתם את הכלי בתיקייה אחרת, עדכנו את הנתיב בשורת `$exporter`.
+
+### א. ספר הפרויקט בעברית
+
+הריצו משורש פרויקט ה־Android שבו נמצאים הפרקים שלכם. הקובץ הראשון לפי סדר השמות (למשל `00-cover.md`) ישמש כשער, ואחריו יופיע תוכן העניינים הלחיץ.
+
+```powershell
+node $exporter --folder docs/book --lang he --title "Hex" --toc --cover-first -o project-book.pdf
+Invoke-Item -LiteralPath .\project-book.pdf
+```
+
+החליפו את `Hex` בשם הפרויקט שלכם. כדי לכלול גם נספח קוד, הוסיפו `--appendix .` לפני `-o`. במחשב נוסף נדרשים גם פרקי הספר וקובצי האיורים של פרויקט ה־Android. תיקיית `docs/book` שבעותק של כלי הייצוא מכילה את תבנית ההתחלה.
+
+### ב. התיעוד הטכני של Hex באנגלית
+
+הריצו מאותו שורש פרויקט. הפקודה מתחילה ב־`README.md`, שבו נמצאים הלוח המונפש ותרשים האימון. היא מוסיפה את מסמכי `docs` בסדר אלפביתי, ובהם `ARCHITECTURE.md` עם איור התא ושני תרשימי Mermaid. בחירת הקבצים ברמה הראשונה משאירה את פרקי הספר בעברית מחוץ לפלט, והסינון משמיט את הוראות הסוכן שב־`AGENTS.md`.
+
+```powershell
+$chapters = @(Get-ChildItem .\docs -File -Filter '*.md' |
+    Where-Object Name -ne 'AGENTS.md' |
+    Sort-Object Name |
+    ForEach-Object FullName)
+
+node $exporter README.md @chapters --lang en --title "Hex" --toc -o hex-docs.pdf
+Invoke-Item -LiteralPath .\hex-docs.pdf
+```
+
+תוכן העניינים יופיע בתחילת התיעוד הטכני. הקישור **Play the illustrated sequence** שמתחת ללוח מוביל לשלושת עמודי ההדגמה. הכפתורים **Next** ו־**Previous** מאפשרים לעבור בין התורות גם בקורא PDF שאינו מקדם עמודים אוטומטית. האפשרות `--lang` קובעת את כיוון הקריאה ואת שפת הפקדים. שפת הפרקים נקבעת לפי הטקסט שכתבתם.
+
+**הגרסה המקוצרת של Hex.** כדי להפיק את המדריך המאויר שמקושר ב־README, אפשר לצמצם את אותה בחירת מקורות לשני קבצים ולשלב את שלושת התרשימים בתוך הפרקים. הפקודה שומרת עותק חדש בשורש הפרויקט.
+
+```powershell
+node $exporter README.md docs/ARCHITECTURE.md --inline-diagrams 1,2,3 --margin-mm 15 --title "Hex | An illustrated field guide" -o hex-field-guide.pdf
+```
 
 | אפשרות | תפקיד |
 | --- | --- |
