@@ -7,10 +7,11 @@ import { parseArgs } from 'node:util';
 import { createHash } from 'node:crypto';
 import { Marked } from 'marked';
 import { chromium } from 'playwright';
-import { PDFDocument } from 'pdf-lib';
+import { PDFDocument, PDFName, PDFNumber } from 'pdf-lib';
 import { footnotes, placeFootnotes } from './footnotes.mjs';
 import { collectInputs, appendixHtml, imageDataUrl, isWithin } from './inputs.mjs';
-import { addContents, contentsPageNumbers } from './toc.mjs';
+import { addContents, destinationPageNumbers } from './toc.mjs';
+import { addSvgReplays } from './replays.mjs';
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const escapeHtml = text => String(text).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -24,6 +25,7 @@ async function main() {
     toc: { type: 'boolean' }, 'cover-first': { type: 'boolean' },
     title: { type: 'string' }, 'margin-mm': { type: 'string', default: '18' },
     'portrait-diagrams': { type: 'string', default: '' }, 'landscape-diagrams': { type: 'string', default: '' },
+    'inline-diagrams': { type: 'string', default: '' },
     'keep-work': { type: 'boolean', default: false },
     'browser-executable': { type: 'string' }, help: { type: 'boolean', short: 'h' }
   } });
@@ -38,6 +40,7 @@ Options:
   --margin-mm MM    Set left and right margins (default 18)
   --portrait-diagrams N,N   Force selected diagrams to portrait
   --landscape-diagrams N,N  Force selected diagrams to landscape
+  --inline-diagrams N,N     Fit selected diagrams into the chapter text
   --browser-executable FILE  Use an existing Chromium-compatible browser
   --keep-work       Keep rendered HTML, Chromium PDF and layout manifest`);
     return;
@@ -63,7 +66,8 @@ Options:
   };
   const portrait = numbers(values['portrait-diagrams']);
   const landscape = numbers(values['landscape-diagrams']);
-  if (portrait.some(n => landscape.includes(n))) throw new Error('A diagram cannot have both orientations.');
+  const inline = numbers(values['inline-diagrams']);
+  if (portrait.some(n => landscape.includes(n)) || inline.some(n => portrait.includes(n) || landscape.includes(n))) throw new Error('Choose a single layout for each diagram.');
   const parser = new Marked({ gfm: true }, footnotes);
   const sources = await Promise.all(files.map(async (file, index) => {
     const bytes = await fs.readFile(file);
@@ -93,7 +97,7 @@ Options:
     // Only the known local renderer executes; Markdown is parsed into an inert DOM below.
     await page.addScriptTag({ path: mermaidFile });
     await page.addStyleTag({ content: css });
-    await page.addStyleTag({ content: `@page { size: A4 portrait; margin: ${margin + 4}mm ${margin}mm ${margin + 2}mm; } @page wide { size: A4 landscape; } @page tall { size: A4 portrait; }` });
+    await page.addStyleTag({ content: `@page { size: A4 portrait; margin: ${margin + 4}mm ${margin}mm ${margin + 2}mm; } @page wide { size: A4 landscape; } @page tall { size: A4 portrait; } :root { --replay-art-height: ${210 - 2 * margin - 48}mm; }` });
     const sourcePaths = new Map(sources.map(({ id, file, imageRoot }) => [id, { file, imageRoot }]));
     await page.exposeFunction('loadLocalImage', (id, src) => {
       const { file, imageRoot } = sourcePaths.get(id);
@@ -165,8 +169,9 @@ Options:
     }, { sources: sources.map(({ id, url, html }) => ({ id, url, html })), appendix,
       title: values.title || (sources.length > 1 ? title : ''), lang: values.lang });
     for (const { id } of sources) await page.evaluate(placeFootnotes, { id, headingText: labels.footnotes });
+    const replays = await page.evaluate(addSvgReplays, values.lang);
 
-    const report = await page.evaluate(async ({ portrait, landscape, margin }) => {
+    const report = await page.evaluate(async ({ portrait, landscape, inline, margin }) => {
       await Promise.all([...document.images].map(image => image.decode()));
       await document.fonts.ready;
       window.mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: 'base', deterministicIds: true,
@@ -176,7 +181,7 @@ Options:
         sequence: { useMaxWidth: false, wrap: true, actorMargin: 42, width: 170, messageMargin: 32, mirrorActors: false }
       });
       const blocks = [...document.querySelectorAll('.markdown-source pre > code.language-mermaid')];
-      if ([...portrait, ...landscape].some(n => n > blocks.length)) throw new Error('Diagram override exceeds the Mermaid diagram count.');
+      if ([...portrait, ...landscape, ...inline].some(n => n > blocks.length)) throw new Error('Diagram override exceeds the Mermaid diagram count.');
       const diagrams = [];
       const mmPx = 96 / 25.4;
       for (let i = 0; i < blocks.length; i++) {
@@ -211,7 +216,13 @@ Options:
         let orientation = ['LR', 'RL'].includes(direction) ? 'landscape' : direction ? 'portrait' : width / height > 1.2 ? 'landscape' : 'portrait';
         if (portrait.includes(i + 1)) orientation = 'portrait';
         if (landscape.includes(i + 1)) orientation = 'landscape';
-        figure.classList.add(orientation);
+        if (inline.includes(i + 1)) {
+          orientation = 'inline';
+          heading.remove();
+          figure.className = 'inline-diagram';
+        } else {
+          figure.classList.add(orientation);
+        }
         const pageWidth = orientation === 'landscape' ? 297 : 210;
         const pageHeight = orientation === 'landscape' ? 210 : 297;
         const availableWidth = (pageWidth - 2 * margin) * mmPx;
@@ -221,7 +232,7 @@ Options:
         const captionHeight = figure.querySelector('figcaption')?.getBoundingClientRect().height || 0;
         const headingHeight = heading.getBoundingClientRect().height;
         const artHeight = availableHeight - captionHeight - headingHeight - 42;
-        const scale = Math.min(availableWidth / width, artHeight / height, 1.7);
+        const scale = Math.min(availableWidth / width, artHeight / height, orientation === 'inline' ? 1 : 1.7);
         if (!(scale > 0)) throw new Error(`Diagram ${i + 1} has no room on its ${orientation} page.`);
         image.removeAttribute('style');
         image.setAttribute('width', String(width * scale)); image.setAttribute('height', String(height * scale));
@@ -233,7 +244,7 @@ Options:
       }
       return { title: document.title, diagrams,
         headings: [...document.querySelectorAll('h1,h2,h3,h4')].map(h => ({ id: h.id, text: h.textContent })) };
-    }, { portrait, landscape, margin });
+    }, { portrait, landscape, inline, margin });
     const tocTargets = values.toc ? await page.evaluate(addContents, {
       title: labels.toc, coverFirst: Boolean(values['cover-first'])
     }) : [];
@@ -250,27 +261,37 @@ Options:
       // Chromium has already paginated the contents, diagrams and chapters in this pass.
       // A fixed page-number column gives the real numbers the same room as the placeholders.
       const draft = await PDFDocument.load(await page.pdf(printOptions));
-      tocPages = contentsPageNumbers(draft, tocTargets);
+      tocPages = destinationPageNumbers(draft, tocTargets);
       await page.locator('.project-toc-page').evaluateAll((elements, numbers) => {
         elements.forEach((element, index) => { element.textContent = String(numbers[index]); });
       }, tocPages);
     }
     await fs.writeFile(path.join(work, 'rendered.html'), await page.content(), 'utf8');
     const pdf = await PDFDocument.load(await page.pdf({ ...printOptions, path: chromePdf }));
-    if (tocTargets.length && contentsPageNumbers(pdf, tocTargets).some((number, index) => number !== tocPages[index])) {
+    if (tocTargets.length && destinationPageNumbers(pdf, tocTargets).some((number, index) => number !== tocPages[index])) {
       throw new Error('Table of contents page numbers changed during printing.');
     }
     pdf.setTitle(report.title);
     pdf.setCreator('Student Markdown PDF exporter');
     const pages = pdf.getPages().map((p, i) => ({ page: i + 1, width: p.getWidth(), height: p.getHeight(), orientation: p.getWidth() > p.getHeight() ? 'landscape' : 'portrait' }));
-    if (pages.filter(p => p.orientation === 'landscape').length !== report.diagrams.filter(d => d.orientation === 'landscape').length) throw new Error('Unexpected landscape page count: a diagram may have overflowed or a page-size switch failed.');
+    for (const replay of replays) {
+      replay.pages = destinationPageNumbers(pdf, replay.targets);
+      for (const [index, number] of replay.pages.entries()) {
+        if (pages[number - 1].orientation !== 'landscape' || (index && number !== replay.pages[index - 1] + 1)) {
+          throw new Error('SVG replay frames must occupy consecutive landscape pages.');
+        }
+        if (index + 1 < replay.pages.length) pdf.getPage(number - 1).node.set(PDFName.of('Dur'), PDFNumber.of(replay.seconds));
+      }
+    }
+    const widePages = report.diagrams.filter(d => d.orientation === 'landscape').length + replays.reduce((n, r) => n + r.pages.length, 0);
+    if (pages.filter(p => p.orientation === 'landscape').length !== widePages) throw new Error('Unexpected landscape page count: artwork may have overflowed or a page-size switch failed.');
     // Detect concurrent source edits rather than silently attaching stale output to fresh Markdown.
     for (const { file, sha256 } of sources) {
       if (hash(await fs.readFile(file)) !== sha256) throw new Error(`Markdown changed during export: ${file}`);
     }
     await fs.writeFile(output, await pdf.save());
     const manifest = { output, title: report.title, inputs: sources.map(({ file, sha256 }) => ({ file, sha256 })),
-      marginMm: margin, excludedInternalBlocks, diagrams: report.diagrams, pages, headings: report.headings };
+      marginMm: margin, excludedInternalBlocks, diagrams: report.diagrams, replays, pages, headings: report.headings };
     await fs.writeFile(path.join(work, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
     completed = true;
     console.log(JSON.stringify({ output, pageCount: pages.length, excludedInternalBlocks, landscapePages: pages.filter(p => p.orientation === 'landscape').map(p => p.page), diagrams: report.diagrams.map(d => ({ index: d.index, orientation: d.orientation })), ...(values['keep-work'] ? { work } : {}) }, null, 2));

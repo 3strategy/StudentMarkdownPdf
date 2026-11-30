@@ -49,13 +49,13 @@ export function addContents({ title, coverFirst }) {
   return targets;
 }
 
-export function contentsPageNumbers(pdf, targets) {
+export function destinationPageNumbers(pdf, targets) {
   const pages = new Map(pdf.getPages().map(({ ref }, index) => [ref, index + 1]));
   const destinations = pdf.catalog.lookupMaybe(PDFName.of('Dests'), PDFDict);
   return targets.map(id => {
     const destination = destinations?.lookupMaybe(PDFName.of(id), PDFArray);
     const page = pages.get(destination?.get(0));
-    if (!page) throw new Error(`Could not resolve PDF page for contents entry ${id}.`);
+    if (!page) throw new Error(`Could not resolve PDF destination ${id}.`);
     return page;
   });
 }
