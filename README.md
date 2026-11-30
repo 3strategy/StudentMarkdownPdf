@@ -2,7 +2,7 @@
 
 Turn a folder of Markdown chapters into one A4 PDF for an Android project book.
 
-**Writing your project book? Copy the [Hebrew starter book](docs/book/) into your Android project and follow the [step-by-step student guide (עברית)](user.md).**
+**Writing your project book?** Copy the [Hebrew starter book](docs/book/) into your Android project and follow the student guide in [English](user.en.md) or [עברית](user.md).
 
 | Feature | What appears in the PDF |
 | --- | --- |

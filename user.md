@@ -1,5 +1,7 @@
 # הכנת ספר פרויקט מ־Markdown
 
+[Read this guide in English](user.en.md)
+
 <div dir="rtl">
 
 המדריך מיועד לתלמידים שעובדים עם Android Studio ו־PowerShell ב־Windows. בסוף התהליך יהיה לכם קובץ בשם `project-book.pdf` בתיקיית הפרויקט.
