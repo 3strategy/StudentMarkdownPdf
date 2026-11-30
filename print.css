@@ -23,6 +23,16 @@ th { background: #eef3f9; color: #183b5b; font-weight: 700; }
 tbody tr:nth-child(even) { background: #f5f8fc; }
 img { max-width: 100%; max-height: 225mm; object-fit: contain; }
 .markdown-source + .markdown-source, .source-appendix { break-before: page; }
+.markdown-source + .project-toc, .project-toc + .markdown-source { break-before: page; }
+.project-toc ul { list-style: none; padding: 0; margin: 0; }
+.project-toc li { break-inside: avoid; border-block-end: 1px solid #e6ebf1; }
+.project-toc a { display: grid; grid-template-columns: minmax(0, 1fr) 6ch; gap: 4mm; padding-block: 1mm; text-decoration: none; }
+.project-toc a:hover { text-decoration: underline; }
+.project-toc-level-1 { font-weight: 700; }
+.project-toc-level-2 { padding-inline-start: 5mm; }
+.project-toc-level-3 { padding-inline-start: 10mm; }
+.project-toc-page { direction: ltr; text-align: right; font-variant-numeric: tabular-nums; }
+[dir="rtl"] .project-toc-page { text-align: left; }
 .footnotes { border-top: 1px solid #d8dfe8; margin-top: 6mm; font-size: 9pt; }
 .footnotes h2 { font-size: 12pt; margin-top: 3mm; }
 .footnotes ol { padding-inline-start: 5mm; }

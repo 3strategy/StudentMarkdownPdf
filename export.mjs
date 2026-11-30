@@ -10,6 +10,7 @@ import { chromium } from 'playwright';
 import { PDFDocument } from 'pdf-lib';
 import { footnotes, placeFootnotes } from './footnotes.mjs';
 import { collectInputs, appendixHtml, imageDataUrl, isWithin } from './inputs.mjs';
+import { addContents, contentsPageNumbers } from './toc.mjs';
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const escapeHtml = text => String(text).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -20,6 +21,7 @@ async function main() {
     folder: { type: 'string' }, list: { type: 'string' }, appendix: { type: 'string' },
     output: { type: 'string', short: 'o', default: 'project.pdf' },
     lang: { type: 'string', default: 'en' },
+    toc: { type: 'boolean' }, 'cover-first': { type: 'boolean' },
     title: { type: 'string' }, 'margin-mm': { type: 'string', default: '18' },
     'portrait-diagrams': { type: 'string', default: '' }, 'landscape-diagrams': { type: 'string', default: '' },
     'keep-work': { type: 'boolean', default: false },
@@ -29,6 +31,8 @@ async function main() {
     console.log(`Usage: node export.mjs (--folder DIR | --list FILE | FILE.md [FILE.md ...]) [-o project.pdf]
 Options:
   --lang en|he      Set document language and page direction (default en)
+  --toc             Add a clickable table of contents with PDF page numbers
+  --cover-first     Place the contents after the first Markdown file (with --toc)
   --appendix DIR    Include Java, Kotlin, Android XML, Gradle and TOML source
   --title TEXT      Set the title in the running header and PDF metadata
   --margin-mm MM    Set left and right margins (default 18)
@@ -39,11 +43,14 @@ Options:
     return;
   }
   const { files, title } = await collectInputs(values, positionals);
+  if (values['cover-first'] && (!values.toc || files.length < 2)) {
+    throw new Error('--cover-first requires --toc and at least two Markdown files.');
+  }
   if (!['en', 'he'].includes(values.lang)) throw new Error('--lang must be en or he.');
   const hebrew = values.lang === 'he';
   const labels = hebrew
-    ? { appendix: 'נספח: קוד הפרויקט', footnotes: 'הערות שוליים' }
-    : { appendix: 'Appendix: Project source', footnotes: 'Footnotes' };
+    ? { appendix: 'נספח: קוד הפרויקט', footnotes: 'הערות שוליים', toc: 'תוכן עניינים' }
+    : { appendix: 'Appendix: Project source', footnotes: 'Footnotes', toc: 'Table of contents' };
   const output = path.resolve(values.output);
   if (path.extname(output).toLowerCase() !== '.pdf') throw new Error('Output must end in .pdf.');
   const projectRoot = await fs.realpath(process.cwd());
@@ -227,16 +234,32 @@ Options:
       return { title: document.title, diagrams,
         headings: [...document.querySelectorAll('h1,h2,h3,h4')].map(h => ({ id: h.id, text: h.textContent })) };
     }, { portrait, landscape, margin });
+    const tocTargets = values.toc ? await page.evaluate(addContents, {
+      title: labels.toc, coverFirst: Boolean(values['cover-first'])
+    }) : [];
     if (networkRequests.length) throw new Error(`Document attempted ${networkRequests.length} network asset request(s); export is local-only.`);
     await page.emulateMedia({ media: 'print' });
-    await fs.writeFile(path.join(work, 'rendered.html'), await page.content(), 'utf8');
     const chromePdf = path.join(work, 'chromium.pdf');
     const decoration = `width:100%;margin:0 ${margin}mm;font-family:Arial,sans-serif;font-size:10px;color:#5f6b7a;display:flex;align-items:center;`;
-    await page.pdf({ path: chromePdf, preferCSSPageSize: true, printBackground: true, displayHeaderFooter: true, tagged: true, outline: true,
+    const printOptions = { preferCSSPageSize: true, printBackground: true, displayHeaderFooter: true, tagged: true, outline: true,
       headerTemplate: `<div dir="${hebrew ? 'rtl' : 'ltr'}" style="${decoration}"><span>${escapeHtml(report.title)}</span></div>`,
       footerTemplate: `<div style="${decoration};justify-content:flex-end"><span><span class="pageNumber"></span> / <span class="totalPages"></span></span></div>`
-    });
-    const pdf = await PDFDocument.load(await fs.readFile(chromePdf));
+    };
+    let tocPages = [];
+    if (tocTargets.length) {
+      // Chromium has already paginated the contents, diagrams and chapters in this pass.
+      // A fixed page-number column gives the real numbers the same room as the placeholders.
+      const draft = await PDFDocument.load(await page.pdf(printOptions));
+      tocPages = contentsPageNumbers(draft, tocTargets);
+      await page.locator('.project-toc-page').evaluateAll((elements, numbers) => {
+        elements.forEach((element, index) => { element.textContent = String(numbers[index]); });
+      }, tocPages);
+    }
+    await fs.writeFile(path.join(work, 'rendered.html'), await page.content(), 'utf8');
+    const pdf = await PDFDocument.load(await page.pdf({ ...printOptions, path: chromePdf }));
+    if (tocTargets.length && contentsPageNumbers(pdf, tocTargets).some((number, index) => number !== tocPages[index])) {
+      throw new Error('Table of contents page numbers changed during printing.');
+    }
     pdf.setTitle(report.title);
     pdf.setCreator('Student Markdown PDF exporter');
     const pages = pdf.getPages().map((p, i) => ({ page: i + 1, width: p.getWidth(), height: p.getHeight(), orientation: p.getWidth() > p.getHeight() ? 'landscape' : 'portrait' }));
