@@ -7,10 +7,10 @@ Turn a folder of Markdown chapters into one A4 PDF for an Android project book.
 | Feature | What appears in the PDF |
 | --- | --- |
 | Cover and contents | A student-written cover followed by a clickable table of contents with final page numbers |
-| Hebrew and English | Right-to-left layout with `--lang he`, plus a running project title and page numbers |
+| Hebrew and English | A Hebrew cover heading selects right-to-left layout. The cover heading also supplies the running title |
 | Screenshots and diagrams | Local images and Mermaid diagrams, with automatic portrait or landscape diagram pages |
 | Drafts and notes | Files named `skip-…` and internal notes are excluded. Published notes appear at the end of their chapter |
-| Source appendix | Optional Java, Kotlin, Android XML, Gradle, and TOML listings |
+| Source appendix | Project Java, Kotlin, XML, Gradle scripts, Gradle properties, and TOML listings are included by default |
 
 ## Quick start
 
@@ -21,13 +21,15 @@ npm.cmd ci
 npx.cmd playwright install chromium
 ```
 
-From the Android project root, run the exporter. Replace the path to `export.mjs` with its location on your computer. The starter book has a cover, the project-book chapters, and a Mermaid screen-flow example that renders directly to the PDF.
+On Windows, add the **folder containing `md2pdf.cmd`** to your user `Path`. Open **Edit environment variables for your account**, select **Path → Edit → New**, and paste the exporter's folder path. Open a new terminal (restart Android Studio for its integrated terminal). From your Android project root, run:
 
 ```powershell
-node "C:/tools/StudentMarkdownPdf/export.mjs" --folder docs/book --lang he --title "My project" --toc --cover-first -o project-book.pdf
+md2pdf
 ```
 
-Number filenames to set chapter order, or pass an ordered file list with `--list chapters.txt`. Add `--appendix .` to include source listings. Run `node "C:/tools/StudentMarkdownPdf/export.mjs" --help` for all options.
+This scans `.\docs` and its subfolders and writes `project-book.pdf` in the current project. A file named `00-cover.md` and the chapters in its folder come first. Other Markdown files follow in path order. Folder scans skip `AGENTS.md` and `skip-*` drafts. To select just the Hebrew book in Hex, run `md2pdf --folder docs/book`.
+
+The index follows the cover. Source listings come from the project root, skipping hidden and build directories. Use `--no-appendix` for a chapter preview, `--no-index` to omit the contents, or `--no-cover-first` to place the contents before the first chapter. Run `md2pdf --help` for other options. You can also invoke the same CLI directly with `node "C:/tools/StudentMarkdownPdf/export.mjs"`.
 
 The exporter assembles and formats the material you write. Review the result against your course rubric and the [Ministry of Education Android project-book guide](https://meyda.education.gov.il/files/CSIT/Smartphones-Project.pdf).
 

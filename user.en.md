@@ -28,6 +28,8 @@ npm.cmd ci
 npx.cmd playwright install chromium
 ```
 
+On Windows, add the folder containing `md2pdf.cmd` to your user `Path`. Open **Edit environment variables for your account**, select **Path → Edit → New**, and paste the folder path. Open a new PowerShell window, or restart Android Studio for its terminal. Run `md2pdf --help` to verify the setup.
+
 ## 2. Copy the starter book and write your chapters
 
 Copy the [starter `docs/book` folder](docs/book/) from the exporter into the `docs` folder of your Android project. Create `docs` first if needed. You should end up with `docs/book/00-cover.md` in your Android project. If you already have a book folder, copy across only the files you need.
@@ -62,11 +64,10 @@ In Android Studio, open **Terminal** and select PowerShell. Run the export from 
 Set-Location (Join-Path $env:USERPROFILE 'AndroidStudioProjects\MyProject')
 ```
 
-Replace `My project` with your project name. If you installed the exporter elsewhere, adjust the path in the first line.
+The command reads Markdown recursively from `.\docs` in the current project, inserts a clickable index after the cover, and includes source listings from the project root. If your project also has other documentation and you want just the book chapters, use `md2pdf --folder docs/book`.
 
 ```powershell
-$exporter = Join-Path $env:USERPROFILE 'tools\StudentMarkdownPdf\export.mjs'
-node $exporter --folder docs/book --lang he --title "My project" --toc --cover-first --appendix . -o project-book.pdf
+md2pdf
 Invoke-Item -LiteralPath .\project-book.pdf
 ```
 
@@ -75,11 +76,13 @@ Invoke-Item -LiteralPath .\project-book.pdf
 | `--folder docs/book` | Includes Markdown chapters in the book folder and its subfolders |
 | `--lang he` | Sets Hebrew headings for generated sections and right-to-left layout. Use `--lang en` for an English book |
 | `--title "My project"` | Sets the project title in the running page header |
-| `--toc --cover-first` | Places a clickable contents page after the first Markdown file. Include at least two files. For a book without a cover, use `--toc` alone |
-| `--appendix .` | Appends supported source and configuration files from the Android project. Omit this flag for a shorter preview |
+| `--no-index` | Omits the clickable contents page |
+| `--no-cover-first` | Places the contents before the first chapter and includes that chapter in the index |
+| `--no-appendix` | Omits the default Java, Kotlin, XML, Gradle, and TOML listings for a shorter preview |
+| `--appendix DIR` | Reads the source listings from another directory |
 | `-o project-book.pdf` | Saves the output in your current folder |
 
-To specify the chapter order yourself, create `chapters.txt` in the Android project root with one relative Markdown path per line, such as `docs/book/00-cover.md`. Replace `--folder docs/book` with `--list chapters.txt`.
+To specify the chapter order yourself, create `chapters.txt` in the Android project root with one relative Markdown path per line, such as `docs/book/00-cover.md`. Run `md2pdf --list chapters.txt`.
 
 ## 4. Check the book before submitting
 

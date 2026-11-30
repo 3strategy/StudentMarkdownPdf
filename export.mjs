@@ -20,8 +20,9 @@ const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 async function main() {
   const { values, positionals } = parseArgs({ allowPositionals: true, options: {
     folder: { type: 'string' }, list: { type: 'string' }, appendix: { type: 'string' },
-    output: { type: 'string', short: 'o', default: 'project.pdf' },
-    lang: { type: 'string', default: 'en' },
+    output: { type: 'string', short: 'o', default: 'project-book.pdf' },
+    lang: { type: 'string' },
+    'no-index': { type: 'boolean' }, 'no-cover-first': { type: 'boolean' }, 'no-appendix': { type: 'boolean' },
     toc: { type: 'boolean' }, 'cover-first': { type: 'boolean' },
     title: { type: 'string' }, 'margin-mm': { type: 'string', default: '18' },
     'portrait-diagrams': { type: 'string', default: '' }, 'landscape-diagrams': { type: 'string', default: '' },
@@ -30,12 +31,17 @@ async function main() {
     'browser-executable': { type: 'string' }, help: { type: 'boolean', short: 'h' }
   } });
   if (values.help) {
-    console.log(`Usage: node export.mjs (--folder DIR | --list FILE | FILE.md [FILE.md ...]) [-o project.pdf]
+    console.log(`Usage: md2pdf [--folder DIR | --list FILE | FILE.md ...] [-o FILE.pdf]
+From the Android project root, run with no options to export ./docs recursively to project-book.pdf.
+The first chapter is the cover, followed by a linked index and the other chapters.
+The source appendix includes Java, Kotlin, XML, Gradle scripts, Gradle properties and TOML.
 Options:
-  --lang en|he      Set document language and page direction (default en)
-  --toc             Add a clickable table of contents with PDF page numbers
-  --cover-first     Place the contents after the first Markdown file (with --toc)
-  --appendix DIR    Include Java, Kotlin, Android XML, Gradle and TOML source
+  --no-index        Omit the clickable table of contents
+  --no-cover-first  Put the index before the first chapter and include its headings
+  --no-appendix     Omit project source listings
+  --appendix DIR    Read source listings from DIR (default: current directory)
+  --lang en|he      Set language and direction (default: Hebrew if the first title contains Hebrew, otherwise English)
+  --toc, --cover-first   Positive forms retained for existing commands
   --title TEXT      Set the title in the running header and PDF metadata
   --margin-mm MM    Set left and right margins (default 18)
   --portrait-diagrams N,N   Force selected diagrams to portrait
@@ -45,15 +51,13 @@ Options:
   --keep-work       Keep rendered HTML, Chromium PDF and layout manifest`);
     return;
   }
+  if (values.appendix !== undefined && values['no-appendix']) throw new Error('Choose either --appendix DIR or --no-appendix.');
+  if (values.toc && values['no-index']) throw new Error('Choose either --toc or --no-index.');
+  if (values['cover-first'] && values['no-cover-first']) throw new Error('Choose either --cover-first or --no-cover-first.');
+  if (values.folder === undefined && values.list === undefined && !positionals.length) values.folder = 'docs';
   const { files, title } = await collectInputs(values, positionals);
-  if (values['cover-first'] && (!values.toc || files.length < 2)) {
-    throw new Error('--cover-first requires --toc and at least two Markdown files.');
-  }
-  if (!['en', 'he'].includes(values.lang)) throw new Error('--lang must be en or he.');
-  const hebrew = values.lang === 'he';
-  const labels = hebrew
-    ? { appendix: 'נספח: קוד הפרויקט', footnotes: 'הערות שוליים', toc: 'תוכן עניינים' }
-    : { appendix: 'Appendix: Project source', footnotes: 'Footnotes', toc: 'Table of contents' };
+  const coverFirst = files.length > 1 && !values['no-cover-first'];
+  if (values.lang !== undefined && !['en', 'he'].includes(values.lang)) throw new Error('--lang must be en or he.');
   const output = path.resolve(values.output);
   if (path.extname(output).toLowerCase() !== '.pdf') throw new Error('Output must end in .pdf.');
   const projectRoot = await fs.realpath(process.cwd());
@@ -80,7 +84,6 @@ Options:
       html: parser.parse(bytes.toString('utf8').replace(/^\uFEFF/, ''))
     };
   }));
-  const appendix = values.appendix ? await appendixHtml(values.appendix, escapeHtml, labels.appendix) : '';
   const mermaidFile = fileURLToPath(import.meta.resolve('mermaid/dist/mermaid.min.js'));
   const css = await fs.readFile(path.join(scriptDir, 'print.css'), 'utf8');
   await fs.mkdir(path.dirname(output), { recursive: true });
@@ -91,6 +94,16 @@ Options:
   try {
     browser = await chromium.launch({ headless: true, ...(values['browser-executable'] ? { executablePath: path.resolve(values['browser-executable']) } : {}) });
     const page = await browser.newPage({ viewport: { width: 1400, height: 1100 }, deviceScaleFactor: 1 });
+    const lang = values.lang ?? await page.evaluate(html => {
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      doc.querySelectorAll('.internal-only').forEach(element => element.remove());
+      return /\p{Script=Hebrew}/u.test(doc.querySelector('h1')?.textContent || '') ? 'he' : 'en';
+    }, sources[0].html);
+    const hebrew = lang === 'he';
+    const labels = hebrew
+      ? { appendix: 'נספח: קוד הפרויקט', footnotes: 'הערות שוליים', toc: 'תוכן עניינים' }
+      : { appendix: 'Appendix: Project source', footnotes: 'Footnotes', toc: 'Table of contents' };
+    const appendix = values['no-appendix'] ? '' : await appendixHtml(values.appendix ?? projectRoot, escapeHtml, labels.appendix);
     const networkRequests = [];
     await page.route(/^https?:/, route => { networkRequests.push(route.request().url()); return route.abort(); });
     await page.setContent('<!doctype html><html><head><meta charset="utf-8"></head><body></body></html>');
@@ -103,7 +116,7 @@ Options:
       const { file, imageRoot } = sourcePaths.get(id);
       return imageDataUrl(src, file, imageRoot);
     });
-    const excludedInternalBlocks = await page.evaluate(async ({ sources, appendix, title, lang }) => {
+    const excludedInternalBlocks = await page.evaluate(async ({ sources, appendix, title, fallbackTitle, lang }) => {
       document.documentElement.lang = lang;
       document.documentElement.dir = lang === 'he' ? 'rtl' : 'ltr';
       const documentIds = new Map(sources.map(({ id, url }) => [url, id]));
@@ -157,7 +170,7 @@ Options:
         document.body.append(section);
       }
       if (appendix) document.body.insertAdjacentHTML('beforeend', appendix);
-      document.title = title || document.querySelector('.markdown-source h1')?.textContent || 'Project documentation';
+      document.title = title || document.querySelector('.markdown-source h1')?.textContent || fallbackTitle;
       return excluded;
 
       function commentsIn(root) {
@@ -167,9 +180,9 @@ Options:
         return comments;
       }
     }, { sources: sources.map(({ id, url, html }) => ({ id, url, html })), appendix,
-      title: values.title || (sources.length > 1 ? title : ''), lang: values.lang });
+      title: values.title, fallbackTitle: title, lang });
     for (const { id } of sources) await page.evaluate(placeFootnotes, { id, headingText: labels.footnotes });
-    const replays = await page.evaluate(addSvgReplays, values.lang);
+    const replays = await page.evaluate(addSvgReplays, lang);
 
     const report = await page.evaluate(async ({ portrait, landscape, inline, margin }) => {
       await Promise.all([...document.images].map(image => image.decode()));
@@ -245,8 +258,8 @@ Options:
       return { title: document.title, diagrams,
         headings: [...document.querySelectorAll('h1,h2,h3,h4')].map(h => ({ id: h.id, text: h.textContent })) };
     }, { portrait, landscape, inline, margin });
-    const tocTargets = values.toc ? await page.evaluate(addContents, {
-      title: labels.toc, coverFirst: Boolean(values['cover-first'])
+    const tocTargets = !values['no-index'] ? await page.evaluate(addContents, {
+      title: labels.toc, coverFirst
     }) : [];
     if (networkRequests.length) throw new Error(`Document attempted ${networkRequests.length} network asset request(s); export is local-only.`);
     await page.emulateMedia({ media: 'print' });

@@ -1,5 +1,5 @@
 {
-  "name": "student-markdown-pdf",
+  "name": "md2pdf",
   "private": true,
   "type": "module",
   "engines": {

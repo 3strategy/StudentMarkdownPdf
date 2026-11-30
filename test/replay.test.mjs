@@ -18,7 +18,7 @@ test('replay navigation and timing survive final PDF pagination', async t => {
   await fs.writeFile(path.join(directory, 'chapter.md'),
     '# Example\n\n[![Steps](steps.svg)](https://example.org)\n\n```mermaid\nflowchart LR\nA --> B\n```\n');
   const cli = fileURLToPath(new URL('../export.mjs', import.meta.url));
-  const args = [cli, 'chapter.md', '--toc', '--lang', 'he', '--inline-diagrams', '1', '-o', 'book.pdf'];
+  const args = [cli, 'chapter.md', '--no-appendix', '--toc', '--lang', 'he', '--inline-diagrams', '1', '-o', 'book.pdf'];
   if (process.env.BROWSER_EXECUTABLE) args.push('--browser-executable', process.env.BROWSER_EXECUTABLE);
   execFileSync(process.execPath, args, { cwd: directory });
 

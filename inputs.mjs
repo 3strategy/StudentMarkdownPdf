@@ -32,7 +32,14 @@ export async function collectInputs({ folder, list }, positionals) {
   if (folder !== undefined) {
     const root = path.resolve(folder);
     title = path.basename(root);
-    supplied = (await walk(root)).filter(file => markdown.test(file));
+    supplied = (await walk(root)).filter(file => markdown.test(file) && path.basename(file).toLowerCase() !== 'agents.md');
+    // Keep the numbered book together when a mixed docs tree also contains technical notes.
+    const cover = supplied.find(file => path.basename(file).toLowerCase() === '00-cover.md');
+    if (cover) {
+      const bookDir = path.dirname(cover);
+      const chapterOrder = file => file === cover ? 0 : path.dirname(file) === bookDir ? 1 : 2;
+      supplied.sort((a, b) => chapterOrder(a) - chapterOrder(b));
+    }
   }
   if (list !== undefined) {
     const listPath = path.resolve(list);
@@ -61,7 +68,8 @@ function appendixLanguage(file) {
   if (/\.kts?$/i.test(file)) return 'kotlin';
   if (/\.gradle$/i.test(file)) return 'groovy';
   if (/\.toml$/i.test(file)) return 'toml';
-  if (/\.xml$/i.test(file) && (file.split('/').includes('res') || path.basename(file) === 'AndroidManifest.xml')) return 'xml';
+  if (/\.xml$/i.test(file)) return 'xml';
+  if (path.basename(file) === 'gradle.properties' || /^gradle\/(?:.*\/)?gradle-[^/]+\.properties$/.test(file)) return 'properties';
 }
 
 export async function appendixHtml(directory, escapeHtml, title) {
@@ -74,7 +82,7 @@ export async function appendixHtml(directory, escapeHtml, title) {
     const contents = (await fs.readFile(file, 'utf8')).replace(/^\uFEFF/, '');
     entries.push(`<h2>${escapeHtml(name)}</h2><pre><code class="language-${language}">${escapeHtml(contents)}</code></pre>`);
   }
-  if (!entries.length) throw new Error(`No supported Android source or configuration files found in ${root}.`);
+  if (!entries.length) throw new Error(`No project source files found in ${root}. Run from the Android project root, use --appendix DIR, or use --no-appendix for a chapters-only PDF.`);
   return `<section id="source-appendix" class="source-appendix"><h1>${escapeHtml(title)}</h1>${entries.join('\n')}</section>`;
 }
 

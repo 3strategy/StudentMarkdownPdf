@@ -32,6 +32,8 @@ npm.cmd ci
 npx.cmd playwright install chromium
 ```
 
+מומלץ להוסיף ל־`Path` של המשתמש את **התיקייה שבה נמצא הקובץ `md2pdf.cmd`**. חפשו ב־Windows את **עריכת משתני הסביבה עבור החשבון שלך**. תחת משתני המשתמש בחרו **Path ← עריכה ← חדש**, הדביקו את הנתיב המלא לתיקיית הכלי ואשרו. פתחו חלון PowerShell חדש, או הפעילו מחדש את Android Studio כדי לעדכן את המסוף שלו. הריצו `md2pdf --help` כדי לבדוק שהפקודה זמינה.
+
 ## 2. הכינו את הפרקים בתיקיית הפרויקט
 
 שלב זה מיועד לכתיבת ספר הפרויקט. אם הפרקים שלכם כבר קיימים, או אם אתם מייצאים את התיעוד הטכני בלבד, המשיכו לסעיף 3.
@@ -76,27 +78,22 @@ MyProject/
 Set-Location (Join-Path $env:USERPROFILE 'AndroidStudioProjects\MyProject')
 ```
 
-בדוגמת Hex החליפו את `MyProject` ב־`hex`. הגדירו פעם אחת את הנתיב לכלי לפי מיקומו במחשב הנוכחי. הפקודות הבאות בוחרות בעותק שבתיקיית `source\repos` אם הוא קיים, ואחרת בעותק שהותקן בסעיף 1.
+בדוגמת Hex החליפו את `MyProject` ב־`hex`. לאחר ההוספה ל־`Path`, הפקודה הבאה סורקת את כל קובצי ה־Markdown בתיקיית `docs` של הפרויקט הנוכחי ובתיקיות המשנה שלה. היא מדלגת על `AGENTS.md` ועל טיוטות ששמן מתחיל ב־`skip-`.
 
 ```powershell
-$exporter = Join-Path $env:USERPROFILE 'source\repos\StudentMarkdownPdf\export.mjs'
-if (-not (Test-Path -LiteralPath $exporter)) {
-    $exporter = Join-Path $env:USERPROFILE 'tools\StudentMarkdownPdf\export.mjs'
-}
+md2pdf
 ```
-
-אם התקנתם את הכלי בתיקייה אחרת, עדכנו את הנתיב בשורת `$exporter`.
 
 ### א. ספר הפרויקט בעברית
 
-הריצו משורש פרויקט ה־Android שבו נמצאים הפרקים שלכם. הקובץ הראשון לפי סדר השמות (למשל `00-cover.md`) ישמש כשער, ואחריו יופיע תוכן העניינים הלחיץ.
+בפרויקט Hex יש בתיקיית `docs` גם תיעוד טכני באנגלית. כדי להפיק רק את הספר בעברית עם נספח הקוד, בחרו בתיקיית הפרקים שלו. הקובץ `00-cover.md` ישמש כשער, ואחריו יופיע תוכן העניינים הלחיץ.
 
 ```powershell
-node $exporter --folder docs/book --lang he --title "Hex" --toc --cover-first -o project-book.pdf
+md2pdf --folder docs/book
 Invoke-Item -LiteralPath .\project-book.pdf
 ```
 
-החליפו את `Hex` בשם הפרויקט שלכם. כדי לכלול גם נספח קוד, הוסיפו `--appendix .` לפני `-o`. במחשב נוסף נדרשים גם פרקי הספר וקובצי האיורים של פרויקט ה־Android. תיקיית `docs/book` שבעותק של כלי הייצוא מכילה את תבנית ההתחלה.
+הפקודה קוראת את פרקי הספר מתוך `docs/book` ושומרת את `project-book.pdf` בשורש הפרויקט. כותרת השער משמשת ככותרת הרצה. אם היא כוללת עברית, הספר מופק מימין לשמאל. נספח הקוד כולל אוטומטית קובצי Java, Kotlin, XML, תסריטי Gradle, קובצי הגדרות Gradle וקובצי TOML משורש הפרויקט. לכן גם במחשב נוסף הריצו את הכלי מתוך עותק של פרויקט ה־Android.
 
 ### ב. התיעוד הטכני של Hex באנגלית
 
@@ -108,7 +105,7 @@ $chapters = @(Get-ChildItem .\docs -File -Filter '*.md' |
     Sort-Object Name |
     ForEach-Object FullName)
 
-node $exporter README.md @chapters --lang en --title "Hex" --toc -o hex-docs.pdf
+md2pdf README.md @chapters --lang en --title "Hex" --no-cover-first --no-appendix -o hex-docs.pdf
 Invoke-Item -LiteralPath .\hex-docs.pdf
 ```
 
@@ -117,7 +114,7 @@ Invoke-Item -LiteralPath .\hex-docs.pdf
 **הגרסה המקוצרת של Hex.** כדי להפיק את המדריך המאויר שמקושר ב־README, אפשר לצמצם את אותה בחירת מקורות לשני קבצים ולשלב את שלושת התרשימים בתוך הפרקים. הפקודה שומרת עותק חדש בשורש הפרויקט.
 
 ```powershell
-node $exporter README.md docs/ARCHITECTURE.md --inline-diagrams 1,2,3 --margin-mm 15 --title "Hex | An illustrated field guide" -o hex-field-guide.pdf
+md2pdf README.md docs/ARCHITECTURE.md --no-index --no-appendix --inline-diagrams 1,2,3 --margin-mm 15 --title "Hex | An illustrated field guide" -o hex-field-guide.pdf
 ```
 
 | אפשרות | תפקיד |
@@ -125,11 +122,13 @@ node $exporter README.md docs/ARCHITECTURE.md --inline-diagrams 1,2,3 --margin-m
 | `--folder docs/book` | אוספת את קובצי ה־Markdown מהתיקייה ומתיקיות המשנה שלה |
 | `--lang he` | מסדרת את הספר מימין לשמאל. לספר באנגלית השתמשו ב־`--lang en` |
 | `--title` | קובעת את שם הפרויקט בכותרת העליונה של העמודים |
-| `--toc --cover-first` | משאירה את הקובץ הראשון כשער ומציבה אחריו תוכן עניינים לחיץ. דרושים לפחות שני קובצי Markdown שנכללים בייצוא. לספר ללא שער השתמשו רק ב־`--toc` |
-| `--appendix .` | מוסיפה נספח קוד וקובצי תצורה מתוך תיקיית הפרויקט. לתצוגה מקדימה קצרה אפשר להסיר אפשרות זו |
+| `--no-index` | משמיטה את תוכן העניינים |
+| `--no-cover-first` | מציבה את תוכן העניינים לפני הפרק הראשון וכוללת בו גם את כותרות הפרק |
+| `--no-appendix` | משמיטה את נספח הקוד לתצוגה מקדימה קצרה |
+| `--appendix DIR` | בוחרת תיקייה אחרת כמקור לקובצי הנספח |
 | `-o project-book.pdf` | שומרת את הקובץ בתיקיית הפרויקט |
 
-לסדר ידני, צרו בתיקיית הפרויקט קובץ `chapters.txt` עם נתיב אחד בכל שורה, למשל `docs/book/00-cover.md`. סדר השורות קובע את סדר הפרקים. החליפו את `--folder docs/book` ב־`--list chapters.txt`.
+לסדר ידני, צרו בתיקיית הפרויקט קובץ `chapters.txt` עם נתיב אחד בכל שורה, למשל `docs/book/00-cover.md`. סדר השורות קובע את סדר הפרקים. הריצו `md2pdf --list chapters.txt`.
 
 ## 4. בדקו לפני ההגשה
 
