@@ -2,7 +2,7 @@
 
 Turn a folder of Markdown chapters into one A4 PDF for an Android project book.
 
-**Writing your project book? Start with the [step-by-step student guide (עברית)](user.md).**
+**Writing your project book? Copy the [Hebrew starter book](docs/book/) into your Android project and follow the [step-by-step student guide (עברית)](user.md).**
 
 | Feature | What appears in the PDF |
 | --- | --- |
@@ -21,7 +21,7 @@ npm.cmd ci
 npx.cmd playwright install chromium
 ```
 
-From the Android project root, run the exporter. Replace the path to `export.mjs` with its location on your computer. This example expects at least two Markdown files in `docs/book`, with the cover first.
+From the Android project root, run the exporter. Replace the path to `export.mjs` with its location on your computer. The starter book has a cover, the project-book chapters, and a Mermaid screen-flow example that renders directly to the PDF.
 
 ```powershell
 node "C:/tools/StudentMarkdownPdf/export.mjs" --folder docs/book --lang he --title "My project" --toc --cover-first -o project-book.pdf
