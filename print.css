@@ -1,0 +1,42 @@
+/* A4 print layout shared by the documents and source appendix. */
+* { box-sizing: border-box; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { margin: 0; color: #162235; font: 10.5pt/1.48 Arial, sans-serif; }
+h1 { font: 28pt/1.17 Arial, sans-serif; color: #183b5b; margin: 0 0 7mm; }
+h2 { font: 16pt/1.28 Arial, sans-serif; color: #20598a; margin: 8mm 0 4mm; }
+h3, h4 { color: #20598a; margin: 5mm 0 3mm; }
+h1, h2, h3, h4 { break-after: avoid; }
+p { margin: 0 0 3.5mm; orphans: 3; widows: 3; }
+strong { font-weight: 700; }
+a { color: #20598a; text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
+code { font: .86em/1.4 Consolas, 'Courier New', monospace; overflow-wrap: anywhere; }
+pre { direction: ltr; text-align: left; padding: 3mm; border: 1px solid #d8dfe8; background: #f5f8fc; white-space: pre-wrap; overflow-wrap: anywhere; break-inside: avoid; }
+code { direction: ltr; unicode-bidi: isolate; }
+pre code { font-size: 8.5pt; }
+p:has(+ pre) { break-after: avoid; }
+blockquote { border-inline-start: 3px solid #20598a; margin: 4mm 0; padding-inline-start: 4mm; color: #5f6b7a; }
+table { border-collapse: collapse; width: 100%; font-size: 9pt; line-height: 1.4; margin: 2mm 0 5mm; table-layout: fixed; }
+thead { display: table-header-group; }
+tr { break-inside: avoid; }
+th, td { border: 1px solid #d8dfe8; text-align: start; vertical-align: top; padding: 2.8mm; overflow-wrap: anywhere; }
+th { background: #eef3f9; color: #183b5b; font-weight: 700; }
+tbody tr:nth-child(even) { background: #f5f8fc; }
+img { max-width: 100%; max-height: 225mm; object-fit: contain; }
+.markdown-source + .markdown-source, .source-appendix { break-before: page; }
+.footnotes { border-top: 1px solid #d8dfe8; margin-top: 6mm; font-size: 9pt; }
+.footnotes h2 { font-size: 12pt; margin-top: 3mm; }
+.footnotes ol { padding-inline-start: 5mm; }
+.footnotes li p { margin-bottom: 2mm; }
+sup a, .footnote-back { text-decoration: none; }
+.source-appendix h2 { direction: ltr; text-align: left; font-size: 11pt; overflow-wrap: anywhere; }
+.source-appendix pre { break-inside: auto; overflow-wrap: anywhere; orphans: 2; widows: 2; }
+.diagram-page { margin: 0; padding: 0; break-before: page; break-after: page; break-inside: avoid; }
+.diagram-page.landscape { page: wide; }
+.diagram-page.portrait { page: tall; }
+.diagram-context { color: #20598a; font: 12pt/1.35 Arial, sans-serif; margin: 0 0 5mm; }
+.diagram-art { direction: ltr; display: flex; align-items: center; justify-content: center; margin: 0 0 5mm; overflow: hidden; }
+/* Mermaid sequence lifelines intentionally extend beyond the SVG viewBox. */
+.diagram-art svg { flex: none; overflow: hidden; }
+figcaption { font-size: 9pt; line-height: 1.42; color: #5f6b7a; }
+figcaption strong { color: #183b5b; }
+@media screen { body { width: 174mm; } }

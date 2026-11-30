@@ -1,0 +1,14 @@
+{
+  "name": "student-markdown-pdf",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "marked": "17.0.5",
+    "mermaid": "11.14.0",
+    "pdf-lib": "1.17.1",
+    "playwright": "1.62.1"
+  }
+}
